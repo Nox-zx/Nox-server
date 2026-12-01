@@ -1,0 +1,41 @@
+---
+last-updated: 2026-06-07
+owner: AstorisTheBrave
+status: stable
+---
+
+## what this is
+
+Run prize giveaways: staff start one with a duration and prize, members click a button to enter, and the
+bot automatically picks winners when time runs out (and can reroll). Entry can be gated by a required role,
+minimum leveling level, and/or minimum account age.
+
+## technical map
+
+**file paths**
+- command + enter button + scheduler: `src/modules/giveaways/index.ts`
+- persistence + winner draw: `src/modules/giveaways/service.ts` (+ `service.test.ts`)
+- model: `prisma/schema.prisma` → `Giveaway`
+
+**command** - `/giveaway` (Manage Server for start/end/reroll; list open): `start <duration> <prize>
+[winners] [required_role] [required_level] [min_account_days]`, `end <id>`, `reroll <id>`, `list`.
+
+**button (ComponentHandler `prefix: "giveaway"`)** - `giveaway:enter:<id>` checks the entry requirements
+(role / level / account-age) and, if met, adds the clicker as an entry; otherwise replies with the missing
+requirement.
+
+**exports (service.ts)** - `createGiveaway`, `setMessageId`, `getGiveaway`, `addEntry` (idempotent),
+`endGiveaway` (draws winners), `getActive`, pure `pickWinners(entries, count)`, pure `checkEntry`
+(role/level/age gate, tested), and `getMemberLevel` (reads `LevelUser.level` from the shared DB without
+importing the leveling module, preserving module isolation).
+
+## gotchas
+
+- **Scheduling is per-shard via `setTimeout`, not BullMQ.** A giveaway is guild-bound, so the shard that
+  owns the guild schedules it. On `ready`, each shard reschedules active giveaways for guilds it can see
+  (`client.guilds.cache.has`). This avoids a BullMQ worker on the wrong shard picking the job.
+- `setTimeout` is capped at ~24.8 days; longer giveaways re-arm on each fire (and on restart).
+- Entries are stored as a `String[]` on the row (fine for typical sizes; move to a join table if a single
+  giveaway needs hundreds of thousands of entries).
+- `pickWinners` shuffles a de-duplicated pool (Fisher–Yates) and slices - unit-tested.
+- Requires `prisma migrate` for the `Giveaway` table.
