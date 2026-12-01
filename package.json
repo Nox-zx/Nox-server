@@ -42,7 +42,7 @@
 		"discord.js": "^14.16.3",
 		"fastify": "^5.12.6",
 		"intl-messageformat": "^11.2.9",
-		"ioredis": "^5.4.1",
+		"ioredis": "^6.1.0",
 		"keyv": "^5.2.1",
 		"lavalink-client": "^2.10.3",
 		"pino": "^10.3.1",
